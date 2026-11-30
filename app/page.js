@@ -17,22 +17,23 @@ import {
 // USER DATA & HR ZONES
 // ============================================================
 
-const USER_AGE = 26;
-const MAX_HR = Math.round(208 - 0.7 * USER_AGE); // 190 bpm
+// Heart rate zones from Ivan's watch (= 50/60/70/80/90% of max HR 194)
+const MAX_HR = 194;
 
 const HR_ZONES = [
-  { id: 'Z1', name: 'RECOVERY',  minPct: 50, maxPct: 60, color: '#60a5fa', feel: 'Very easy, can sing',           use: 'Active recovery, warm-ups, cool-downs' },
-  { id: 'Z2', name: 'EASY',      minPct: 60, maxPct: 70, color: '#a3e635', feel: 'Conversational pace',           use: 'Aerobic base, long runs, easy days' },
-  { id: 'Z3', name: 'TEMPO',     minPct: 70, maxPct: 80, color: '#facc15', feel: 'Comfortably hard, short replies', use: 'Marathon race pace (5:41/km)' },
-  { id: 'Z4', name: 'THRESHOLD', minPct: 80, maxPct: 90, color: '#fb923c', feel: 'Hard, only single words',       use: 'Lactate threshold tempo runs' },
-  { id: 'Z5', name: 'VO2 MAX',   minPct: 90, maxPct: 100, color: '#ef4444', feel: 'Max effort, breathless',        use: 'Short intervals, race finish' },
+  { id: 'Z1', name: 'RECOVERY',  minBpm: 97,  maxBpm: 115, minPct: 50, maxPct: 60,  color: '#60a5fa', feel: 'Very easy, can sing',            use: 'Warm-ups, cool-downs, jogs between intervals' },
+  { id: 'Z2', name: 'EASY',      minBpm: 116, maxBpm: 135, minPct: 60, maxPct: 70,  color: '#a3e635', feel: 'Conversational pace',            use: 'Easy runs and long runs: most of your running' },
+  { id: 'Z3', name: 'STEADY',    minBpm: 136, maxBpm: 154, minPct: 70, maxPct: 80,  color: '#facc15', feel: 'Comfortably hard, short replies', use: 'Marathon race pace (5:25/km)' },
+  { id: 'Z4', name: 'THRESHOLD', minBpm: 155, maxBpm: 174, minPct: 80, maxPct: 90,  color: '#fb923c', feel: 'Hard, only single words',        use: 'Threshold runs (5:00–5:10/km), 10 km and half marathon tests' },
+  { id: 'Z5', name: 'VO2 MAX',   minBpm: 175, maxBpm: null, minPct: 90, maxPct: 100, color: '#ef4444', feel: 'Max effort, breathless',         use: 'End of interval reps (4:40–4:50/km), race finish' },
 ];
 
 function zoneBpm(zone) {
-  return {
-    min: Math.round((zone.minPct / 100) * MAX_HR),
-    max: Math.round((zone.maxPct / 100) * MAX_HR),
-  };
+  return { min: zone.minBpm, max: zone.maxBpm };
+}
+
+function zoneRange(zone) {
+  return zone.maxBpm ? `${zone.minBpm}–${zone.maxBpm}` : `${zone.minBpm}+`;
 }
 
 function getZoneData(id) {
@@ -67,9 +68,9 @@ const C = {
 
 const PHASE_DATA = {
   base:  { name: 'BASE',  fullName: 'Base Building',     color: '#a3e635', desc: 'Aerobic foundation: 2 runs/week in October, 3 from November' },
-  build: { name: 'BUILD', fullName: 'Build & Speed',     color: '#facc15', desc: 'Intervals and tempo runs alternate weekly, long runs grow to 24 km' },
-  peak:  { name: 'PEAK',  fullName: 'Peak Training',     color: '#fb923c', desc: 'Marathon-specific long runs with goal-pace segments at 5:41/km' },
-  taper: { name: 'TAPER', fullName: 'Taper & Race',      color: '#f87171', desc: 'Reduce volume, maintain speed, peak freshness for race day' },
+  build: { name: 'BUILD', fullName: 'Build & Speed',     color: '#facc15', desc: 'Intervals and threshold runs alternate weekly, 10 km test on 19 Dec, long runs grow to 26 km' },
+  peak:  { name: 'PEAK',  fullName: 'Peak Training',     color: '#fb923c', desc: 'Easy weeks in Thailand, then race-pace long runs at 5:25/km, half marathon test and a 32 km dress rehearsal' },
+  taper: { name: 'TAPER', fullName: 'Taper & Race',      color: '#f87171', desc: 'Less volume, same intensity: arrive fresh for a 3:48 finish' },
 };
 
 // 31 weeks: Base W1-8, Build W9-18, Peak W19-28, Taper W29-31
@@ -105,6 +106,7 @@ const THURSDAY_EASY = [
   8, 6, 4,
 ];
 
+// LEGACY (weeks 1–8 only, already run; weeks 9+ come from V2_WEEKS below).
 // Tuesday session per week. Paces for a sub-4:00 (5:41/km) runner:
 // easy 6:20-6:50, tempo 5:20-5:30, intervals 5:00-5:15
 const WU = '15 min easy warm-up';
@@ -143,6 +145,111 @@ const TUESDAY = [
   { k: 'intervals', d: 8,  txt: `${WU}, 4 × 1 km @ 5:00–5:10/km (2 min jog between), ${CD}` },
   { k: 'racepace',  d: 7,  txt: '2 km easy, 3 × 1 km @ 5:41/km race pace (2 min jog between), 2 km easy' },
 ];
+
+// ============================================================
+// SUB-3:50 PLAN · weeks 9–31 (from Mon 30 Nov 2026)
+// Weeks 1–8 above are kept exactly as they were (already run).
+// Paces (VDOT ~41): easy 6:05–6:45 · race pace 5:25 · threshold 5:00–5:10 · intervals 4:40–4:50
+// Structure: Tue quality · Thu easy or easy + race pace · Sat long run
+// ============================================================
+const V2_FROM_WEEK = 9;
+const EASY_TXT = '6:05–6:45/km or Z2 (116–135 bpm), whichever is slower';
+const WU2 = '15 min easy warm-up + 4 strides';
+const CD2 = '10 min easy cool-down';
+const HEAT = 'Thailand: run at sunrise, before 07:00. Go by heart rate, not pace: stay under 135 bpm even if that means 7:00/km or slower. Drink before and after.';
+
+const r1 = (n) => Math.round(n);
+const E   = (d, note = '') => ({ type: 'run', subtype: 'easy', title: 'EASY RUN', plannedDistance: d, plannedTime: r1(d * 6.4), description: `${d} km easy, ${EASY_TXT}.${note ? ' ' + note : ''}`, zone: 'Z2' });
+const ES  = (d, note = '') => ({ type: 'run', subtype: 'easy', title: 'EASY + STRIDES', plannedDistance: d, plannedTime: r1(d * 6.4) + 3, description: `${d} km easy (${EASY_TXT}), then 6 × 20 s strides: fast but relaxed, walk back between each.${note ? ' ' + note : ''}`, zone: 'Z2' });
+const EMP = (d, mp) => ({ type: 'run', subtype: 'racepace', title: 'EASY + RACE PACE', plannedDistance: d, plannedTime: r1((d - mp) * 6.4 + mp * 5.42), description: `${d - mp} km easy, then ${mp} km @ 5:25/km race pace. Finish controlled, not flat out.`, zone: 'Z3', goalPaceKm: mp });
+const INT = (d, main) => ({ type: 'run', subtype: 'intervals', title: 'INTERVALS', plannedDistance: d, plannedTime: r1(d * 5.9), description: `${WU2}, ${main}, ${CD2}. Jog the recoveries in Z1.`, zone: 'Z5' });
+const THR = (d, main) => ({ type: 'run', subtype: 'tempo', title: 'THRESHOLD', plannedDistance: d, plannedTime: r1(d * 5.8), description: `${WU2}, ${main}, ${CD2}. Hard but controlled: you could hold it for about an hour.`, zone: 'Z4' });
+const FRT = (d, main) => ({ type: 'run', subtype: 'fartlek', title: 'FARTLEK', plannedDistance: d, plannedTime: r1(d * 6.0), description: main, zone: 'Z4' });
+const LR  = (d, mp = 0, txt = '') => ({
+  type: 'run', subtype: 'long', title: 'LONG RUN', plannedDistance: d, goalPaceKm: mp,
+  plannedTime: r1((d - mp) * 6.4 + mp * 5.42),
+  description: txt || (mp > 0
+    ? `${d} km: ${d - mp} km easy, last ${mp} km @ 5:25/km race pace. Fuel every 30–40 min.`
+    : `${d} km easy, ${EASY_TXT}. Fuel every 30–40 min on runs over 90 min.`),
+  zone: mp > 0 ? 'Z3' : 'Z2',
+});
+const TEST = (title, d, txt, time) => ({ type: 'run', subtype: 'test', title, plannedDistance: d, plannedTime: time, description: txt, zone: 'Z4' });
+const RST = (txt) => ({ type: 'rest', subtype: 'rest', title: 'REST', plannedDistance: 0, plannedTime: 0, description: txt, zone: '-' });
+
+const V2_WEEKS = {
+  // ---------- BUILD (W9–18) ----------
+  9:  { tue: INT(10, '6 × 800 m @ 4:40–4:50/km (2 min jog between)'),
+        thu: E(8),
+        sat: LR(15) },
+  10: { tue: THR(10, '3 × 8 min @ 5:00–5:10/km (2 min jog between)'),
+        thu: ES(8),
+        sat: LR(17) },
+  11: { tue: INT(9, '5 × 1 km @ 4:40–4:50/km (2 min jog between)'),
+        thu: E(6, 'Short and easy: fresh legs for Saturday.'),
+        sat: TEST('10 KM TEST', 15, '3 km easy + 4 strides, then 10 km as fast as you can hold evenly: start at about 4:55/km and speed up after 5 km if you can. 2 km easy after. Sub-3:50 benchmark: 49:30 or faster. Log only the 10 km (distance and time) so the marathon predictor uses it.', 82) },
+  12: { tue: FRT(8, '10 min easy, 8 × 1 min fast (about 4:50/km) / 1 min easy, 10 min easy. Recovery week.'),
+        thu: E(6, 'Christmas Eve: short and easy. Move it to Wed or Fri if that suits.'),
+        sat: LR(14, 0, '14 km easy. Recovery week: keep it relaxed.') },
+  13: { tue: THR(10, '2 × 12 min @ 5:00–5:10/km (3 min jog between)'),
+        thu: E(8, "New Year's Eve: run it in the morning."),
+        sat: LR(18) },
+  14: { tue: INT(11, '6 × 1 km @ 4:40–4:50/km (2 min jog between)'),
+        thu: EMP(9, 3),
+        sat: LR(20, 4) },
+  15: { tue: THR(11, '25 min continuous @ 5:05–5:10/km'),
+        thu: E(9),
+        sat: LR(22) },
+  16: { tue: INT(8, '8 × 400 m @ 4:30/km (90 s jog between). Recovery week: short and sharp'),
+        thu: E(7),
+        sat: LR(16, 6, '16 km: 10 km easy, last 6 km @ 5:25/km race pace. Recovery week.') },
+  17: { tue: THR(11, '3 × 10 min @ 5:00–5:10/km (2 min jog between)'),
+        thu: EMP(10, 4),
+        sat: LR(24) },
+  18: { tue: INT(11, '5 × 1.2 km @ 4:40–4:50/km (2:30 min jog between)'),
+        thu: E(9),
+        sat: LR(26, 5) },
+  // ---------- PEAK (W19–28) · Thailand 10–21 Feb ----------
+  19: { tue: THR(10, '2 × 15 min @ 5:00–5:10/km (3 min jog between). Last hard session before the trip'),
+        thu: RST('Travel: landing in Bangkok at 12:00. Walk, hydrate, get onto local time.'),
+        sat: E(8, HEAT) },
+  20: { tue: ES(8, HEAT),
+        thu: E(8, HEAT),
+        sat: RST('Last day in Bangkok and the overnight flight home. Rest.') },
+  21: { tue: ES(8, 'First run back: easy, let the legs adjust to the cold and the jet lag.'),
+        thu: THR(9, '4 × 5 min @ 5:05–5:10/km (2 min jog between). Easing back into quality'),
+        sat: LR(22) },
+  22: { tue: INT(10, '5 × 1 km @ 4:40–4:50/km (2 min jog between)'),
+        thu: EMP(10, 5),
+        sat: LR(27, 8, '27 km: 19 km easy, then 8 km @ 5:25/km race pace. Practise race fuelling: a gel every 30–40 min.') },
+  23: { tue: THR(12, '3 × 12 min @ 5:00–5:10/km (2 min jog between)'),
+        thu: E(9),
+        sat: LR(30, 0, '30 km easy, 6:05–6:45/km. Your first 30: be patient, fuel every 30–40 min.') },
+  24: { tue: INT(10, '3 × 2 km @ 4:50–4:55/km (3 min jog between)'),
+        thu: E(7),
+        sat: LR(20, 12, '20 km: 4 km easy, 12 km @ 5:25/km race pace, 4 km easy. Recovery week otherwise.') },
+  25: { tue: THR(9, '4 × 1 km @ 5:05/km, your half marathon pace (1 min jog between). Sharpening, not tiring'),
+        thu: ES(6, 'Keep it short: half marathon on Saturday.'),
+        sat: TEST('HALF MARATHON TEST', 24, 'A half marathon race if there is one this weekend, otherwise a solo time trial. 2 km easy warm-up, then 21.1 km: start at 5:10/km, settle to 5:05 after km 5, push the last 5 km if you can. Sub-3:50 benchmark: 1:48 or faster. Log only the 21.1 km so the marathon predictor uses it.', 122) },
+  26: { tue: E(8, 'Recovery after the half: very easy, Z1–Z2 only.'),
+        thu: EMP(10, 5),
+        sat: LR(30) },
+  27: { tue: INT(11, '6 × 1 km @ 4:40–4:50/km (2 min jog between)'),
+        thu: E(8),
+        sat: LR(24, 16, '24 km: 4 km easy, 16 km @ 5:25/km race pace, 4 km easy. The key marathon session: race fuelling and race shoes.') },
+  28: { tue: THR(12, '2 × 4 km @ 5:00–5:10/km (3 min jog between)'),
+        thu: E(8),
+        sat: LR(32, 0, '32 km easy, 6:05–6:45/km. Dress rehearsal: race breakfast, race kit, shoes and gels exactly as on 9 May.') },
+  // ---------- TAPER (W29–31) ----------
+  29: { tue: INT(10, '5 × 1 km @ 4:40–4:50/km (2 min jog between)'),
+        thu: E(8),
+        sat: LR(22, 10, '22 km: 6 km easy, 10 km @ 5:25/km race pace, 6 km easy.') },
+  30: { tue: THR(9, '3 × 2 km @ 5:05–5:10/km (2 min jog between)'),
+        thu: E(7),
+        sat: LR(14, 5, '14 km: 9 km easy, last 5 km @ 5:25/km race pace. Legs should feel springy now.') },
+  31: { tue: { type: 'run', subtype: 'racepace', title: 'RACE PACE', plannedDistance: 7, plannedTime: 40, description: '2 km easy, 3 × 1 km @ 5:25/km race pace (2 min jog between), 2 km easy. Lock in the feel of race pace.', zone: 'Z3', goalPaceKm: 3 },
+        thu: ES(5, 'Very easy. Stay loose.'),
+        sat: RST('Rest, or 15 min shakeout jog. Pin your bib, lay out kit and gels, carb-load, sleep early.') },
+};
 
 function getPhase(w) {
   if (w <= 8) return 'base';
@@ -219,11 +326,12 @@ function getSaturdayWorkout(weekNum) {
 }
 
 function getRaceDayWorkout() {
-  return { type: 'race', subtype: 'marathon', title: 'RACE DAY', plannedDistance: 42.2, plannedTime: 240, description: 'COPENHAGEN MARATHON. Goal: sub-4:00 @ 5:41/km. Execute your plan.', zone: 'Z3' };
+  return { type: 'race', subtype: 'marathon', title: 'RACE DAY', plannedDistance: 42.2, plannedTime: 229, description: 'COPENHAGEN MARATHON. Goal: sub-3:50 @ 5:25/km (target 3:48). First 5 km at 5:30, then lock in 5:25. Execute your plan.', zone: 'Z3' };
 }
 
 function generateWeekWorkouts(weekNum) {
   const phase = getPhase(weekNum);
+  const v2 = weekNum >= V2_FROM_WEEK ? V2_WEEKS[weekNum] : null;
   const weekStart = getWeekStart(weekNum);
   const workouts = [];
   for (let i = 0; i < 7; i++) {
@@ -231,9 +339,9 @@ function generateWeekWorkouts(weekNum) {
     date.setDate(date.getDate() + i);
     const dateStr = formatDate(date);
     let workout;
-    if (i === 1) workout = getTuesdayWorkout(weekNum);          // Tuesday: quality / easy
-    else if (i === 3) workout = getThursdayWorkout(weekNum);    // Thursday: easy (from November)
-    else if (i === 5) workout = getSaturdayWorkout(weekNum);    // Saturday: long run
+    if (i === 1) workout = v2 ? v2.tue : getTuesdayWorkout(weekNum);          // Tuesday: quality / easy
+    else if (i === 3) workout = v2 ? v2.thu : getThursdayWorkout(weekNum);    // Thursday: easy (from November)
+    else if (i === 5) workout = v2 ? v2.sat : getSaturdayWorkout(weekNum);    // Saturday: long run
     else if (i === 6 && dateStr === RACE_DATE) workout = getRaceDayWorkout();
     else workout = REST(i === 0 ? 'Rest. Light walk or mobility if you feel like it.' : 'Rest. Recovery is where the fitness is built.');
     workouts.push({ ...workout, date: dateStr, day: getDayName(date), weekNum, phase });
@@ -425,12 +533,13 @@ function minToClock(min) {
   return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-const GOAL_MIN = 240;           // sub-4:00
-const EASY_FLOOR_SEC = 380;     // easy runs should be 6:20/km or slower
+const GOAL_MIN = 230;           // sub-3:50
+const EASY_FLOOR_SEC = 365;     // easy runs should be 6:05/km or slower
 
 const SESSION_TYPES = [
-  { id: 'easy',      label: 'EASY',      target: 'target 6:20–6:50' },
-  { id: 'long',      label: 'LONG RUN',  target: 'target 6:20–6:50 (+ race-pace km)' },
+  { id: 'easy',      label: 'EASY',      target: 'target 6:05–6:45' },
+  { id: 'long',      label: 'LONG RUN',  target: 'target 6:05–6:45 (+ race-pace km)' },
+  { id: 'test',      label: 'TEST',      target: '10 km / half marathon tests' },
   { id: 'tempo',     label: 'TEMPO',     target: 'whole session incl. warm-up' },
   { id: 'intervals', label: 'INTERVALS', target: 'whole session incl. warm-up' },
   { id: 'fartlek',   label: 'FARTLEK',   target: 'whole session incl. warm-up' },
@@ -1100,7 +1209,7 @@ function LogModal({ workout, existingLog, shoes = [], onClose, onSave, onDelete 
                             className="text-[9px] mt-1"
                             style={{ opacity: 0.8, fontFamily: 'JetBrains Mono, monospace', fontWeight: 400 }}
                           >
-                            {zoneBpm(z).min}-{zoneBpm(z).max}
+                            {zoneRange(z)}
                           </span>
                         </button>
                       );
@@ -1401,7 +1510,7 @@ function Dashboard({ plan, logs, weights, shoes = [], onWorkoutClick }) {
           style={{ borderTop: `1px solid ${C.border}`, color: C.textDim, fontFamily: 'JetBrains Mono, monospace' }}
         >
           <Target size={12} />
-          <span>SUB-4:00 · 5:41/km</span>
+          <span>SUB-3:50 · 5:25/km</span>
         </div>
       </div>
 
@@ -1517,7 +1626,7 @@ function PlanView({ plan, logs, onWorkoutClick }) {
   if (!week) return null;
 
   const weekDistance = week.workouts.reduce((s, w) => s + (w.plannedDistance || 0), 0);
-  const longRun = week.workouts.find((w) => w.subtype === 'long' || w.subtype === 'marathon');
+  const longRun = week.workouts.find((w) => w.subtype === 'long' || w.subtype === 'test' || w.subtype === 'marathon');
   const weekLogged = week.workouts.filter((w) => logs.find((l) => l.date === w.date && l.completed)).length;
   const weekTrainingSessions = week.workouts.filter((w) => w.type !== 'rest').length;
 
@@ -1701,7 +1810,7 @@ function Progress({ plan, logs, weights, shoes = [], onAddWeight, onReset, onEdi
   })), [plan, logs]);
 
   const longRunData = useMemo(() => plan.map((week) => {
-    const lr = week.workouts.find((w) => w.subtype === 'long' || w.subtype === 'marathon');
+    const lr = week.workouts.find((w) => w.subtype === 'long' || w.subtype === 'test' || w.subtype === 'marathon');
     const log = lr ? logs.find((l) => l.date === lr.date) : null;
     return { week: week.weekNum, planned: lr?.plannedDistance || 0, actual: log?.distance || null };
   }), [plan, logs]);
@@ -1831,7 +1940,7 @@ function Progress({ plan, logs, weights, shoes = [], onAddWeight, onReset, onEdi
                 {minToClock(st.prediction.min)}
               </span>
               <span className="text-xs" style={{ color: st.prediction.min <= GOAL_MIN ? C.primary : C.warn, fontFamily: 'JetBrains Mono, monospace' }}>
-                {st.prediction.min <= GOAL_MIN ? '−' : '+'}{minToClock(Math.abs(st.prediction.min - GOAL_MIN)).replace(/^0:/, '')} vs 4:00
+                {st.prediction.min <= GOAL_MIN ? '−' : '+'}{minToClock(Math.abs(st.prediction.min - GOAL_MIN)).replace(/^0:/, '')} vs 3:50
               </span>
             </div>
             <div className="text-[11px] leading-relaxed" style={{ color: C.textMuted, fontFamily: 'JetBrains Mono, monospace' }}>
@@ -1855,7 +1964,7 @@ function Progress({ plan, logs, weights, shoes = [], onAddWeight, onReset, onEdi
             ))}
             {st.easyCount > 0 && (
               <div className="mt-2 text-[11px] leading-relaxed" style={{ color: st.easyOnTarget === st.easyCount ? C.primary : C.warn, fontFamily: 'JetBrains Mono, monospace' }}>
-                {st.easyOnTarget}/{st.easyCount} easy runs at 6:20/km or slower.{st.easyOnTarget < st.easyCount ? ' Slow the easy days down.' : ' Good discipline.'}
+                {st.easyOnTarget}/{st.easyCount} easy runs at 6:05/km or slower.{st.easyOnTarget < st.easyCount ? ' Slow the easy days down.' : ' Good discipline.'}
               </div>
             )}
           </>
@@ -1993,7 +2102,7 @@ function Progress({ plan, logs, weights, shoes = [], onAddWeight, onReset, onEdi
                   tickFormatter={(v) => `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')}`}
                 />
                 <Tooltip contentStyle={{ backgroundColor: C.bg, border: `1px solid ${C.borderLight}`, fontFamily: 'JetBrains Mono, monospace', fontSize: 11, borderRadius: 8 }} labelStyle={{ color: C.textDim }} formatter={(v, n, p) => [p.payload.pace + '/km', 'Pace']} />
-                <ReferenceLine y={341} stroke={C.race} strokeDasharray="4 4" />
+                <ReferenceLine y={325} stroke={C.race} strokeDasharray="4 4" />
                 <Line type="monotone" dataKey="paceSec" stroke={C.primary} strokeWidth={2.5} dot={{ r: 4, fill: C.primary }} />
               </LineChart>
             </ResponsiveContainer>
@@ -2224,7 +2333,6 @@ const GUIDE_TABS = [
 ];
 
 function ZoneCard({ zone }) {
-  const range = zoneBpm(zone);
   return (
     <div
       className="rounded-xl p-4"
@@ -2250,13 +2358,13 @@ function ZoneCard({ zone }) {
             className="leading-none"
             style={{ color: C.text, fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, fontSize: '1.5rem' }}
           >
-            {range.min}–{range.max}
+            {zoneRange(zone)}
           </div>
           <div
             className="text-[10px] mt-1"
             style={{ color: C.textMuted, fontFamily: 'JetBrains Mono, monospace' }}
           >
-            bpm · {zone.minPct}–{zone.maxPct}%
+            bpm · {zone.minPct}–{zone.maxPct}% of max
           </div>
         </div>
       </div>
@@ -2336,7 +2444,7 @@ const GUIDE_CONTENT = {
       items: [
         'Breakfast 3–4 h before: toast + honey + banana',
         '30 min before: small snack + 200 ml sports drink',
-        'During race (~4 h): 40–45 g carbs/hour = ~160–180 g total',
+        'During race (~3 h 50 min): 40–60 g carbs/hour = ~160–220 g total',
         'Every 30 min at aid stations: sports drink + water, or gel + water',
         'NEVER try anything new on race day',
       ],
@@ -2385,43 +2493,55 @@ const GUIDE_CONTENT = {
   ],
   pacing: [
     {
-      h: 'GOAL: SUB-4:00 @ 5:41/KM',
+      h: 'GOAL: SUB-3:50 @ 5:25/KM',
       items: [
-        'km 0–10: 5:45/km — controlled start (target 57:30)',
-        'km 10–30: 5:41/km — goal pace (target 1:53:40)',
-        'km 30–35: 5:38/km — push (target 28:10)',
-        'km 35–42.2: 5:35/km — final push (target 40:12)',
-        'Finish: 3:59:32',
+        'Target finish 3:48: 1.5 min of margin under 3:50',
+        'km 0–5: 5:30/km, controlled start in the crowd (27:30)',
+        'km 5–30: 5:25/km, locked in (2:15:25)',
+        'km 30–42.2: 5:20–5:25/km if you feel good, hold 5:25 if not',
+        'Your watch will measure 0.3–0.5 km extra: check your time at the km markers, not the watch distance',
       ],
     },
     {
       h: 'TARGET SPLITS',
       items: [
-        '10 km: 57:30',
-        '21.1 km (half): 2:00:30',
-        '30 km: 2:51:10',
-        '42.2 km (finish): 3:59:30',
+        '5 km: 27:30',
+        '10 km: 54:35',
+        '21.1 km (half): 1:54:40',
+        '30 km: 2:42:55',
+        '35 km: 3:10:00',
+        '42.2 km (finish): 3:48:20',
+      ],
+    },
+    {
+      h: 'TRAINING PACES',
+      items: [
+        'Easy / long: 6:05–6:45/km, Z2 (116–135 bpm)',
+        'Race pace: 5:25/km, Z3 (136–154 bpm)',
+        'Threshold: 5:00–5:10/km, Z4 (155–174 bpm)',
+        'Intervals: 4:40–4:50/km, Z4 to Z5 (175+)',
+        'Benchmarks: 10 km in 49:30 (19 Dec), half in 1:48 (27 Mar)',
       ],
     },
     {
       h: 'MENTAL CHECKPOINTS',
       items: [
-        'km 10: "Warm-up done, pace controlled."',
+        'km 5: "Start done, now find 5:25."',
         'km 15: "1/3 done, feeling strong."',
-        'km 21: "Halfway! Half work done."',
-        'km 30: "12 km left — real race starts now."',
-        'km 35: "7 km left — dig deep."',
-        'km 40: "2.2 km left — sprint to the finish!"',
+        'km 21: "Halfway at 1:54:40. Half the work done."',
+        'km 30: "12 km left. The real race starts now."',
+        'km 35: "7 km left. Dig deep."',
+        'km 40: "2.2 km left. Empty the tank."',
       ],
     },
     {
       h: 'RACE DAY RULES',
       items: [
-        'NEVER go out faster than 5:41/km in km 1–10',
-        'Stick to fueling plan even if feeling great',
-        'Don\'t chase other runners\' paces',
-        'Walking aid stations is fine and often smart',
-        'If you blow up at km 30+, walk-run to finish (4:1)',
+        'NEVER run km 1–5 faster than 5:25/km',
+        'Gel every 30–40 min from km 8, as rehearsed in long runs',
+        "Don't chase other runners' paces",
+        'Drink at every station on a warm day',
+        'If the day is hot or windy, adjust the goal early, not at km 30',
       ],
     },
   ],
@@ -2536,7 +2656,7 @@ function Guide() {
                 className="text-[10px] tracking-widest"
                 style={{ color: C.textMuted, fontFamily: 'Oswald, sans-serif', letterSpacing: '0.3em', fontWeight: 600 }}
               >
-                YOUR MAX HR
+                MAX HR
               </span>
             </div>
             <div className="flex items-baseline gap-2">
@@ -2552,7 +2672,7 @@ function Guide() {
               className="text-xs mt-2"
               style={{ color: C.textMuted, fontFamily: 'JetBrains Mono, monospace' }}
             >
-              Tanaka formula · 208 − 0.7 × {USER_AGE}
+              Your zones: 50 / 60 / 70 / 80 / 90% of {MAX_HR} bpm
             </div>
           </div>
 
@@ -2572,7 +2692,7 @@ function Guide() {
             >
               ⚡ TIP
             </div>
-            Aim for 80% of training in Z1–Z2 (easy) and 20% in Z3–Z5 (hard). This 80/20 rule prevents overtraining and builds your aerobic base — critical for the 5:41/km marathon goal.
+            Aim for 80% of training in Z1–Z2 (easy) and 20% in Z3–Z5 (hard). This 80/20 rule prevents overtraining and builds the aerobic base you need for 5:25/km over 42 km. In heat (Thailand) or when tired, run easy days by heart rate, not pace.
           </div>
         </div>
       )}
@@ -2710,7 +2830,7 @@ export default function App() {
               className="text-[9px] tracking-widest mt-0.5"
               style={{ color: C.textMuted, fontFamily: 'JetBrains Mono, monospace', letterSpacing: '0.1em' }}
             >
-              MARATHON · SUB-4:00
+              MARATHON · SUB-3:50
             </div>
           </div>
           <div className="flex items-center gap-1.5">
